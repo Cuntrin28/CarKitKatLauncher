@@ -1,0 +1,50 @@
+name: Build iOS CarPlayRemote IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios-remote/**'
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          sudo xcode-select -s $(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)/Contents/Developer
+          xcodebuild -version
+
+      - name: Build CarPlayRemote unsigned .app
+        run: |
+          xcodebuild \
+            -project ios-remote/CarPlayRemote.xcodeproj \
+            -scheme CarPlayRemote \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build_ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package CarPlayRemote.ipa
+        run: |
+          APP_PATH=$(find build_ios -name "CarPlayRemote.app" -type d | head -n 1)
+          test -n "$APP_PATH"
+          mkdir -p ipa_out/Payload
+          cp -R "$APP_PATH" ipa_out/Payload/
+          cd ipa_out
+          zip -r -y ../CarPlayRemote.ipa Payload
+          ls -lh ../CarPlayRemote.ipa
+
+      - name: Upload CarPlayRemote.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarPlayRemote-ios-ipa
+          path: CarPlayRemote.ipa
+          retention-days: 30
